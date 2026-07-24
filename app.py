@@ -5,6 +5,7 @@ from services.ai_service import AIService
 from services.image_service import ImageService
 from services.s3_service import S3Service
 from services.wb_service import WildberriesService
+import shortuuid
 
 # Instantiate services
 ai_service = AIService(Config.GROQ_API_KEY)
@@ -72,6 +73,8 @@ if st.button("🚀 Создать принт и карточку"):
             try:
                 # 1. Image generation
                 print_img = ai_service.generate_print_image(user_prompt)
+                # Сохраняем принт в сессию, чтобы он не стерся при клике на выгрузку ВБ
+                st.session_state.print_img = print_img
                 
                 # 2. Mockup composition
                 mockup = ImageService.create_mockup("tshirt_base_grey.png", print_img)
@@ -85,18 +88,29 @@ if st.button("🚀 Создать принт и карточку"):
                 final_card = ImageService.apply_infographics(mockup, badges)
                 st.session_state.final_card = final_card
                 
-                # Render results in columns
-                c1, c2 = st.columns(2)
-                with c1:
-                    st.image(print_img, caption="Сгенерированный принт", use_container_width=True)
-                with c2:
-                    st.image(final_card, caption="Финальная карточка", use_container_width=True)
+                # Принудительно перезапускаем скрипт, чтобы управление сразу перешло 
+                # к стабильному блоку отрисовки и выгрузки ниже
+                st.rerun()
                     
             except Exception as e:
                 st.error(f"Ошибка при генерации: {e}")
 
-# 📤 STEP 5: Wildberries Uploads & Downloads
+
+# =====================================================================
+# СТАБИЛЬНЫЙ БЛОК ОТРИСОВКИ И ВЫГРУЗКИ (Вынесен ЗА пределы кнопки Шага 4)
+# Выполняется всегда, когда в памяти сессии существует готовая карточка
+# =====================================================================
 if "final_card" in st.session_state and st.session_state.final_card:
+    
+    # Render results in columns — теперь они зафиксированы и не пропадут
+    c1, c2 = st.columns(2)
+    with c1:
+        if "print_img" in st.session_state:
+            st.image(st.session_state.print_img, caption="Сгенерированный принт", use_container_width=True)
+    with c2:
+        st.image(st.session_state.final_card, caption="Финальная карточка", use_container_width=True)
+
+    # 📤 STEP 5: Wildberries Uploads & Downloads
     st.markdown("---")
     st.subheader("📦 Автоматическая выгрузка на Wildberries")
     
@@ -104,11 +118,14 @@ if "final_card" in st.session_state and st.session_state.final_card:
     # Если s3_service — это None или не настроен, кнопка должна быть заблокирована
     s3_ready = s3_service is not None
     
-    wb_token = st.text_input("Введите ваш токен WB API:", type="password")
-    vendor_code = st.text_input("Артикул товара (Vendor Code):", value="tshirt_ai_001")
+    # Фиксируем шаблон артикула в сессии, чтобы он не перегенерировался при клике
+    if "wb_vendor_code" not in st.session_state:
+        st.session_state["wb_vendor_code"] = f"WB-TSHIRT-{shortuuid.uuid()[:8].upper()}"
+    
+    wb_token = st.text_input("Введите ваш токен WB API:", value=Config.WB_API_TOKEN, type="password")
+    vendor_code = st.text_input("Артикул товара (Vendor Code):", value=st.session_state["wb_vendor_code"])
     
     # Две новые переменные, которых не было в локальном scope шага 5:
-    # Убедитесь, что user_title и user_description объявлены выше в вашем коде
     user_title = st.session_state.get("wb_title", "Название товара")
     user_description = st.session_state.get("wb_description", "Описание товара")
     
@@ -127,24 +144,35 @@ if "final_card" in st.session_state and st.session_state.final_card:
 
             with st.spinner("Загрузка в облако и создание карточки WB..."):
                 try:
-                    # 1. Загрузка в приватный S3 (получаем подписанную ссылку)
+                    # ---- ЭТАП 1: ЗАГРУЗКА В S3 ----
+                    add_log("=== ЭТАП 1: Загрузка изображения в S3 ===")
                     filename = f"{vendor_code}.jpg"
-                    img_url = s3_service.upload_image(st.session_state.final_card, filename)
+                    add_log(f"Отправка файла '{filename}' в приватный бакет S3...")
                     
-                    # 2. Создание карточки товара
+                    img_url = s3_service.upload_image(st.session_state.final_card, filename)
+                    add_log("✅ Успешно загружено в S3!")
+                    add_log(f"Сгенерирован временный URL (первые 50 симв.): {img_url[:50]}...")
+                    
+                    # ---- ЭТАП 2: СОЗДАНИЕ КАРТОЧКИ ВБ ----
+                    add_log("\n=== ЭТАП 2: Отправка карточки в Wildberries ===")
+                    add_log(f"Параметры: Артикул={vendor_code}, Название={user_title[:20]}...")
+                    add_log("Отправка POST запроса на официальный эндпоинт контента WB...")
+                    
                     created, wb_response_text = WildberriesService.create_card(wb_token, vendor_code, user_title, user_description)
                     
-                    add_log(f"Ответ от ВБ движком curl_cffi:\n{wb_response_text}")
+                    add_log(f"HTTP Статус ответа ВБ движком curl_cffi:\n{wb_response_text}")
 
                     if created:
                         st.info("Номенклатура создается на серверах WB (это занимает до 1-2 минут)...")
                         
-                        # 3. Передаем в link_media ссылку. 
-                        # Внутри link_media ВАЖНО сделать паузу/запрос nmId по vendor_code!
+                        # ---- ЭТАП 3: ПРИВЯЗКА ФОТО ----
+                        add_log("\n=== ЭТАП 3: Поиск nmID и привязка фото ===")
                         linked = WildberriesService.link_media(wb_token, vendor_code, img_url)
                         
                         if linked:
                             st.success(f"🎉 Карточка {vendor_code} успешно выгружена на WB с фото!")
+                            # Очищаем артикул, чтобы при следующей генерации создался новый шаблон
+                            del st.session_state["wb_vendor_code"]
                         else:
                             st.warning(
                                 f"Товар создан! Но WB еще обрабатывает карточку. "
@@ -154,11 +182,12 @@ if "final_card" in st.session_state and st.session_state.final_card:
                     else:
                         st.error("Ошибка при создании карточки в Wildberries API. Проверьте токен и формат данных.")
                 except Exception as e:
+                    add_log(f"\n❌ КРИТИЧЕСКОЕ ИСКЛЮЧЕНИЕ: {str(e)}")
                     st.error(f"Ошибка экспорта: {e}")
     
+    # Финальная проверка доступности сервиса S3
     if not s3_ready:
         st.error("⚠️ S3 Сервис не настроен. Проверьте переменные окружения в .env файле.")
-
 
     # Local file download alternative
     buffered = BytesIO()

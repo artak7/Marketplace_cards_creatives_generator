@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
+    WB_API_TOKEN = os.getenv("WB_API_TOKEN")
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
     S3_ACCESS_KEY_ID = os.getenv("S3_ACCESS_KEY_ID")
     S3_SECRET_ACCESS_KEY = os.getenv("S3_SECRET_ACCESS_KEY")

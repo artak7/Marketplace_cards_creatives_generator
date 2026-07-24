@@ -50,10 +50,12 @@ user_title = st.text_input("Название товара для WB:", value=st.
 user_description = st.text_area("SEO-описание товара:", value=st.session_state.wb_description, height=120)
 user_prompt = st.text_area("Промпт для генерации принта (Pollinations):", value=st.session_state.current_prompt, height=80)
 
-# 🎨 STEP 3: Badge Adjustments
-with st.expander("🎨 Настройка инфографики"):
+# 🎨 STEP 3: Badge Adjustments & WB Characteristics
+with st.expander("🎨 Настройка инфографики и параметров WB"):
     color_options = list(Config.COLOR_MAP.keys())
     
+    # --- Блок 1: Настройка визуальных плашек ---
+    st.markdown("##### 🏷 Визуальные плашки на фото")
     col1, col2 = st.columns(2)
     with col1:
         b1_enabled = st.checkbox("Включить первую плашку", value=True)
@@ -63,6 +65,32 @@ with st.expander("🎨 Настройка инфографики"):
         b2_enabled = st.checkbox("Включить вторую плашку", value=True)
         b2_text = st.text_input("Текст второй:", value=st.session_state.b2_text)
         b2_color = st.selectbox("Цвет второй:", color_options, index=1)
+        
+    st.markdown("---")
+    
+    # --- Блок 2: Характеристики для карточки Wildberries ---
+    st.markdown("##### 🛠 Характеристики для карточки Wildberries")
+    col_brand, col_size = st.columns(2)
+    with col_brand:
+        # Сохраняем в session_state, чтобы Шаг 5 гарантированно увидел эти данные после перезапуска страницы
+        st.session_state["wb_brand"] = st.text_input("Бренд (Brand):", value=st.session_state.get("wb_brand", "ИИ Тренды"))
+    with col_size:
+        st.session_state["wb_size"] = st.text_input("Размер (Size):", value=st.session_state.get("wb_size", "42"), help="Tech и WB размер совпадут")
+        
+    col_density, col_composition = st.columns(2)
+    with col_density:
+        st.session_state["wb_density"] = st.text_input("Плотность ткани:", value=st.session_state.get("wb_density", "180 г/кв.м"))
+    with col_composition:
+        st.session_state["wb_composition"] = st.text_input("Состав:", value=st.session_state.get("wb_composition", "Хлопок 100%"))
+        
+    st.markdown("##### 📦 Габариты упаковки (в см)")
+    col_l, col_w, col_h = st.columns(3)
+    with col_l:
+        st.session_state["dim_length"] = st.number_input("Длина:", min_value=1, max_value=100, value=st.session_state.get("dim_length", 40))
+    with col_w:
+        st.session_state["dim_width"] = st.number_input("Ширина:", min_value=1, max_value=100, value=st.session_state.get("dim_width", 30))
+    with col_h:
+        st.session_state["dim_height"] = st.number_input("Высота:", min_value=1, max_value=100, value=st.session_state.get("dim_height", 2))
 
 # 🚀 STEP 4: Render
 if st.button("🚀 Создать принт и карточку"):
@@ -128,7 +156,12 @@ if "final_card" in st.session_state and st.session_state.final_card:
     # Две новые переменные, которых не было в локальном scope шага 5:
     user_title = st.session_state.get("wb_title", "Название товара")
     user_description = st.session_state.get("wb_description", "Описание товара")
-    
+    dimensions_dict = {
+        "length": int(st.session_state.get("dim_length", 40)),
+        "width": int(st.session_state.get("dim_width", 30)),
+        "height": int(st.session_state.get("dim_height", 2))
+    }
+
     if st.button("📤 Создать карточку и загрузить на WB", disabled=not s3_ready):
         if not wb_token:
             st.warning("Пожалуйста, укажите токен ВБ API.")
@@ -158,7 +191,19 @@ if "final_card" in st.session_state and st.session_state.final_card:
                     add_log(f"Параметры: Артикул={vendor_code}, Название={user_title[:20]}...")
                     add_log("Отправка POST запроса на официальный эндпоинт контента WB...")
                     
-                    created, wb_response_text = WildberriesService.create_card(wb_token, vendor_code, user_title, user_description)
+                    # created, wb_response_text = WildberriesService.create_card(wb_token, vendor_code, user_title, user_description)
+                    
+                    created, wb_response_text = WildberriesService.create_card(
+                        token=wb_token, 
+                        vendor_code=vendor_code, 
+                        title=user_title, 
+                        description=user_description,
+                        brand=st.session_state.get("wb_brand", "ИИ Тренды"),
+                        size_val=st.session_state.get("wb_size", "42"),
+                        density=st.session_state.get("wb_density", "180 г/кв.м"),
+                        composition=st.session_state.get("wb_composition", "Хлопок 100%"),
+                        dimensions=dimensions_dict
+                    )
                     
                     add_log(f"HTTP Статус ответа ВБ движком curl_cffi:\n{wb_response_text}")
 

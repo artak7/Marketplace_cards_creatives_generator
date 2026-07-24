@@ -26,49 +26,58 @@ class WildberriesService:
 
     @classmethod
     def create_card(
-        cls, token: str, vendor_code: str, title: str, description: str
+        cls, 
+        token: str, 
+        vendor_code: str, 
+        title: str, 
+        description: str,
+        brand: str,          # Новый параметр
+        size_val: str,       # Новый параметр
+        density: str,        # Новый параметр
+        composition: str,    # Новый параметр
+        dimensions: dict     # Новый параметр
     ) -> tuple[bool, str]:
-        """Создает черновик карточки товара. Возвращает (Успех, Текст_Ответа)."""
+        """Создает черновик карточки товара с динамическими характеристиками из интерфейса."""
         url = f"{cls.BASE_URL}/content/v2/cards/upload"
         headers = cls._get_headers(token)
 
-        payload = [
-            {
-                "subjectID": 105,  # Футболки
-                "variants": [
-                    {
-                        "vendorCode": str(vendor_code),
-                        "title": str(title)[:60],
-                        "description": str(description)[:5000],
-                        "brand": "ИИ Тренды",
-                        "dimensions": {
-                            "length": 40,
-                            "width": 30,
-                            "height": 2,
-                        },
-                        "characteristics": [
-                            {"name": "Плотность", "value": ["180 г/кв.м"]},
-                            {"name": "Состав", "value": ["Хлопок 100%"]},
-                        ],
-                        "sizes": [{"techSize": "42", "wbSize": "42"}],
-                    }
+        # Подставляем переменные из интерфейса в JSON-структуру Wildberries
+        payload = [{
+            "subjectID": 105,  # Предмет: Футболки
+            "variants": [{
+                "vendorCode": str(vendor_code),
+                "title": str(title)[:60],
+                "description": str(description)[:5000],
+                "brand": str(brand),
+                "dimensions": {
+                    "length": int(dimensions.get("length", 40)),
+                    "width": int(dimensions.get("width", 30)),
+                    "height": int(dimensions.get("height", 2))
+                },
+                "characteristics": [
+                    {"name": "Плотность", "value": [str(density)]},
+                    {"name": "Состав", "value": [str(composition)]}
                 ],
-            }
-        ]
+                "sizes": [{
+                    "techSize": str(size_val),
+                    "wbSize": str(size_val)
+                }]
+            }]
+        }]
 
         try:
-            # ИСПРАВЛЕНО: Убран impersonate="chrome", добавлен http_version="v1" (HTTP/1.1)
+            # Отправляем запрос через curl_cffi с откатом на HTTP/1.1
             res = requests.post(
-                url,
-                json=payload,
+                url, 
+                json=payload, 
                 headers=headers,
                 http_version="v1", 
-                timeout=30,
+                timeout=30
             )
-            is_success = res.status_code in (200, 201)
+            is_success = res.status_code == 200
             return is_success, res.text
         except Exception as e:
-            return False, f"Исключение curl_cffi: {str(e)}"
+            return False, f"Ошибка сети curl_cffi: {str(e)}"
 
     @classmethod
     def link_media(cls, token: str, vendor_code: str, image_url: str) -> bool:

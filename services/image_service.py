@@ -6,13 +6,19 @@ class ImageService:
     """Combines backgrounds, templates, prints, and custom dynamic infobox badges."""
     
     @staticmethod
-    def create_mockup(base_tshirt_path: str, print_img: Image.Image) -> Image.Image:
-        """Pastes the print naturally over a local t-shirt mockup."""
+    def create_mockup(base_tshirt_source, print_img: Image.Image) -> Image.Image:
+        """Pastes the print naturally over a local or user-uploaded t-shirt mockup.
+        base_tshirt_source can be a string path (str) or a Streamlit UploadedFile object."""
+        # ИСПРАВЛЕНО: Безопасное открытие любого источника через контекстный менеджер (with)
         try:
-            tshirt = Image.open(base_tshirt_path).convert("RGBA")
-        except FileNotFoundError:
-            raise FileNotFoundError("Пожалуйста, добавьте базовый файл 'tshirt_base.png' в корень проекта.")
-
+            with Image.open(base_tshirt_source) as img:
+                tshirt = img.convert("RGBA")
+        except Exception as e:
+            raise FileNotFoundError(
+                f"Не удалось открыть базовый мокап. Убедитесь, что файл существует или "
+                f"загружен корректный формат изображения. Ошибка: {str(e)}"
+            )
+        
         target_size = tshirt.size
         
         # Create a stylish dark-gray background flat image
@@ -33,7 +39,18 @@ class ImageService:
         
         # Merge layers
         composed = Image.alpha_composite(bg, tshirt)
-        return Image.alpha_composite(composed, print_layer)
+         # ИСПРАВЛЕНО: Закрываем промежуточные тяжелые объекты Pillow для предотвращения утечек RAM
+        tshirt.close()
+        bg.close()
+        print_resized.close()
+
+        # Возвращаем финальный результат
+        final_mockup = Image.alpha_composite(composed, print_layer)
+        composed.close()
+        print_layer.close()
+        
+        return final_mockup
+
 
     @staticmethod
     def apply_infographics(image: Image.Image, badges: list) -> Image.Image:

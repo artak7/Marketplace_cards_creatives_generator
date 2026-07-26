@@ -15,7 +15,12 @@ def render_generation_step(ai_service, user_prompt, badges):
                     st.session_state.print_img = print_img
                     
                     # 2. Mockup composition
-                    mockup = ImageService.create_mockup("tshirt_base_grey.png", print_img)
+                    custom_mockup = st.session_state.get("user_custom_mockup")
+                    if custom_mockup is not None:
+                        mockup = ImageService.create_mockup(custom_mockup, print_img)
+                    else:
+                        mockup = ImageService.create_mockup("tshirt_base_grey.png", print_img)
+                    
                     st.session_state.clean_mockup = mockup
                     
                     # 3. Apply infographic labels

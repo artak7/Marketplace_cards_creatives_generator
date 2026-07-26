@@ -5,6 +5,21 @@ def render_infographic_step():
     # 🎨 STEP 3: Badge Adjustments & WB Characteristics
     with st.expander("🎨 Настройка инфографики и параметров WB"):
         color_options = list(Config.COLOR_MAP.keys())
+
+        st.markdown("##### 👕 Кастомный мокап товара (Опционально)")
+        uploaded_mockup = st.file_uploader(
+            "Загрузите свой базовый мокап (PNG/JPG):", 
+            type=["png", "jpg", "jpeg"],
+            help="Если оставить поле пустым, будет использован стандартный серый шаблон футболки."
+        )
+        if uploaded_mockup is not None:
+            st.session_state["user_custom_mockup"] = uploaded_mockup
+        else:
+            st.session_state["user_custom_mockup"] = None
+
+        st.markdown("---")
+        # Дальше идет ваш старый код: st.markdown("##### 🏷 Визуальные плашки на фото")...
+
         
         # --- Блок 1: Настройка визуальных плашек ---
         st.markdown("##### 🏷 Визуальные плашки на фото")

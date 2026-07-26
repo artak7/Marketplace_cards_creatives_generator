@@ -35,15 +35,23 @@ def render_infographic_step():
         with col_composition:
             st.session_state["wb_composition"] = st.text_input("Состав:", value=st.session_state.get("wb_composition", "Хлопок 100%"))
             
-        st.markdown("##### 📦 Габариты упаковки (в см)")
-        col_l, col_w, col_h = st.columns(3)
+        st.markdown("##### 📦 Габариты и вес упаковки")
+        col_l, col_w, col_h, col_weight = st.columns(4)
         with col_l:
-            st.session_state["dim_length"] = st.number_input("Длина:", min_value=1, max_value=100, value=st.session_state.get("dim_length", 40))
+            st.session_state["dim_length"] = st.number_input("Длина (см):", min_value=1, max_value=100, value=st.session_state.get("dim_length", 40))
         with col_w:
-            st.session_state["dim_width"] = st.number_input("Ширина:", min_value=1, max_value=100, value=st.session_state.get("dim_width", 30))
+            st.session_state["dim_width"] = st.number_input("Ширина (см):", min_value=1, max_value=100, value=st.session_state.get("dim_width", 30))
         with col_h:
-            st.session_state["dim_height"] = st.number_input("Высота:", min_value=1, max_value=100, value=st.session_state.get("dim_height", 2))
-         
+            st.session_state["dim_height"] = st.number_input("Высота (см):", min_value=1, max_value=100, value=st.session_state.get("dim_height", 2))
+        with col_weight:
+            st.session_state["weight"] = st.text_input("Вес упаковки (г):", value=st.session_state.get("weight", "300"), help="Укажите вес товара вместе с упаковкой в граммах")
+
+        st.markdown("##### 📄 Сертификация и маркировка")
+        st.session_state["wb_tnved"] = st.text_input(
+            "Код ТН ВЭД:", 
+            value=st.session_state.get("wb_tnved", "6109100000"), 
+            help="6109100000 — для хлопковых футболок. Обязательно для Честного Знака!"
+        )
     # Формируем и возвращаем собранные данные обратно
     badges = [
         {"enabled": b1_enabled, "text": b1_text, "color": Config.COLOR_MAP[b1_color]},

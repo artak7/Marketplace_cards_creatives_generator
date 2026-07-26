@@ -64,16 +64,23 @@ class WildberriesService:
         size_val: str,
         density: str,
         composition: str,
+        weight: str,
         dimensions: dict,
-        barcode: str  # КРИТИЧНО: Добавлен обязательный параметр баркода
+        barcode: str,
+        tnved: str
     ) -> tuple[bool, str]:
         """Создает черновик карточки товара с исправленной структурой JSON под API v2."""
         url = f"{cls.BASE_URL}/content/v2/cards/upload"
         headers = cls._get_headers(token)
 
-        # ИСПРАВЛЕНО: Приведено в строгое соответствие с требованиями JSON-схемы API v2 WB
+        try:
+            weight_in_kg = float(str(weight).strip()) / 1000.0
+        except Exception:
+            weight_in_kg = 0.3 # Безопасный дефолт (300 грамм), если пользователь ввел некорректный текст
+
+        # API v2 WB
         payload = [{
-            "subjectID": 105,  # Предмет: Футболки
+            "subjectID": 212,  # Предмет: Футболки
             "variants": [{
                 "vendorCode": str(vendor_code),
                 # "title": str(title)[:60],
@@ -81,21 +88,23 @@ class WildberriesService:
                 "dimensions": {
                     "length": int(dimensions.get("length", 40)),
                     "width": int(dimensions.get("width", 30)),
-                    "height": int(dimensions.get("height", 2))
+                    "height": int(dimensions.get("height", 2)),
+                    "weightBrutto": weight_in_kg
                 },
-                # ИСПРАВЛЕНО: Теперь это строго массив объектов, а значения обернуты в списки []
                 "characteristics": [
                     {"name": "Наименование", "value": [str(title)[:60]]},
                     {"name": "Описание", "value": [str(description)[:5000]]},
                     {"name": "Бренд", "value": [str(brand)]},
                     {"name": "Плотность", "value": [str(density)]},
-                    {"name": "Состав", "value": [str(composition)]}
+                    {"name": "Состав", "value": [str(composition)]},
+                    # {"name": "Вес товара с упаковкой (г)", "value": [str(weight)]},
+                    {"name": "ТН ВЭД", "value": [str(tnved).strip()]}
                 ],
-                # ИСПРАВЛЕНО: Внутрь каждого размера добавлен обязательный массив skus (баркод)
+                # skus (баркод)
                 "sizes": [{
                     "techSize": str(size_val),
                     "wbSize": str(size_val),
-                    "skus": [str(barcode)]  # Без этого карточка уйдет в ошибку!
+                    "skus": [str(barcode)]
                 }]
             }]
         }]
@@ -112,12 +121,10 @@ class WildberriesService:
                 http_version="v1", 
                 timeout=30
             )
-            # Если статус 200, это только полдела. Возвращаем ответ для анализа в U
 
             if res.status_code == 200:
                 return True, res.text
             else:
-                # Если упало с ошибкой формата, возвращаем ответ сервера И отправленный JSON
                 return False, f"Ответ WB: {res.text}\n\nОтправленный JSON для проверки:\n{debug_payload_str}"
         except Exception as e:
             return False, f"Ошибка сети curl_cffi: {str(e)}\n\nОтправленный JSON:\n{debug_payload_str}"

@@ -58,7 +58,19 @@ def _init_wb_session_states():
         ("wb_card_created", False),
         ("wb_active_vendor", ""), 
         ("wb_active_url", ""),
-        ("wb_generated_barcode", "")
+        ("wb_generated_barcode", ""),
+        # ("wb_vendor_code", ""),
+        # ("wb_title", ""),
+        # ("wb_description", ""),
+        # ("wb_brand", "Нет бренда"),
+        # ("wb_size", "42"),
+        # ("wb_density", "180 г/кв.м"),
+        # ("wb_composition", "Хлопок 100%"),
+        # ("dim_length", 40),
+        # ("dim_width", 30),
+        # ("dim_height", 2),
+        ("weight", "300"),
+        ("wb_tnved", "6109100000")
     ]:
         if key not in st.session_state:
             st.session_state[key] = default
@@ -109,7 +121,9 @@ def _render_step_1_button(s3_service, wb_token, vendor_code, barcode_input, user
                         density=st.session_state.get("wb_density", "180 г/кв.м"),
                         composition=st.session_state.get("wb_composition", "Хлопок 100%"),
                         dimensions=dimensions,
-                        barcode=barcode_input # Передаем валидированный штрихкод
+                        barcode=barcode_input, # Передаем валидированный штрихкod
+                        weight=st.session_state.get("weight", "300"),
+                        tnved=st.session_state.get("wb_tnved", "6109100000")
                     )
 
                     add_log(f"HTTP Код и ответ от API WB:\n{wb_response_text}")

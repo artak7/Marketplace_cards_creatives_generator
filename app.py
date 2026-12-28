@@ -2,6 +2,7 @@ import streamlit as st
 from config import Config
 from i18n.translator import Translator
 from services.s3_service import S3Service
+from components.auth_gate import check_app_access
 from components.sidebar_settings import render_sidebar_settings
 from components.seo_step import render_seo_step
 from components.infographic_step import render_infographic_step
@@ -12,6 +13,9 @@ if "ui_lang" not in st.session_state:
     st.session_state["ui_lang"] = "ru"
 
 st.set_page_config(page_title=Translator.t("page_title"), layout="wide")
+
+if not check_app_access():
+    st.stop()
 
 @st.cache_resource
 def get_s3_service():

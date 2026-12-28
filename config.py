@@ -17,6 +17,8 @@ class Config:
     CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "")
     CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
     FAL_KEY = os.getenv("FAL_KEY", "")
+    APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+
 
     # Wildberries
     WB_API_TOKEN = os.getenv("WB_API_TOKEN", "")

@@ -1,9 +1,9 @@
 # 🎨 WB Fashion Card Generator (Multi-AI + Pillow + S3 + WB API)
 
-[![Русский](https://img.shields.io/badge/Language-English-blue.svg)](README.md)
-[![English](https://img.shields.io/badge/Язык-Русский-lightgrey.svg)](README_EN.md)
+[![Русский](https://img.shields.io/badge/Language-English-blue.svg)](README.MD)
+[![English](https://img.shields.io/badge/Язык-Русский-lightgrey.svg)](README_EN.MD)
 
-🌐 **Language:** [Русский](README.md) | **English**
+🌐 **Language:** [Русский](README.MD) | **English**
 
 ![Python](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Streamlit](https://img.shields.io/badge/streamlit-1.30+-FF4B4B.svg)
